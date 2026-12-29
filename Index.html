@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الحضور والانصراف</title><style>
+body{font:18px/1.6 Tahoma,sans-serif;background:#f3f6f8;color:#14232e;margin:0;padding:20px}
+main{max-width:440px;margin:auto}
+button,input{font:inherit;width:100%;box-sizing:border-box;padding:16px;margin:6px 0;border-radius:10px;border:1px solid #9fb0bd}
+button{background:#155e75;color:#fff;border:0}
+#out{background:#9a3412}
+button:disabled{opacity:.5}
+#msg{font-size:24px;text-align:center;font-weight:bold;margin-top:16px}
+</style></head><body><main>
+<h2 id="hello">الحضور والانصراف</h2>
+<div id="reg" hidden><input id="code" inputmode="numeric" placeholder="كود التسجيل"><button onclick="reg()">تسجيل الموبايل</button></div>
+<div id="btns" hidden><button onclick="punch('in','الحضور')">تسجيل حضور</button><button id="out" onclick="punch('out','الانصراف')">تسجيل انصراف</button></div>
+<div id="msg" role="status"></div>
+</main><script>
+const API = 'https://script.google.com/macros/s/AKfycbxHgQZN_tt6BNs4-4xkuMVcuc2IDCLnAqpMpg_kCEDEG0sQuNBFgsFPCo_tm1gkvySQ/exec';
+const el = id => document.getElementById(id);
+const say = t => el('msg').textContent = t;
+const busy = b => document.querySelectorAll('button').forEach(x => x.disabled = b);
+const token = () => localStorage.getItem('t') || '';
+
+async function run(fn, args, ok) {
+  busy(true); say('لحظة...');
+  try {
+    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }) })).json();
+    if (r.ok) ok(r.data);
+    else {
+      if (r.error.includes('غير مسجل')) { localStorage.removeItem('t'); show(); }
+      say('❌ ' + r.error);
+    }
+  } catch (e) { say('❌ مفيش اتصال بالنظام، تأكدي من النت وجربي تاني'); }
+  busy(false);
+}
+function show() {
+  el('reg').hidden = !!token();
+  el('btns').hidden = !token();
+  if (!token()) el('hello').textContent = 'الحضور والانصراف';
+}
+function load() {
+  show();
+  if (token()) run('whoAmI', [token()], n => { say(''); el('hello').textContent = 'أهلًا ' + n; });
+}
+function reg() {
+  run('register', [el('code').value], t => { localStorage.setItem('t', t); load(); });
+}
+function punch(type, label) {
+  if (!confirm('تأكيد تسجيل ' + label + '؟')) return;
+  say('جاري تحديد الموقع...');
+  navigator.geolocation.getCurrentPosition(
+    p => run('punch', [token(), type, p.coords.latitude, p.coords.longitude], r => say('✅ ' + r)),
+    () => say('❌ لازم تسمحي بتحديد الموقع (GPS)'),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+load();
+</script></body></html>
